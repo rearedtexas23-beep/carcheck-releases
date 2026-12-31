@@ -1,0 +1,41 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Download source, build installer, attach to v1.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $src = Join-Path $env:GITHUB_WORKSPACE "app"
+          $zip = Join-Path $env:RUNNER_TEMP "carcheck-source.zip"
+          Invoke-WebRequest -Uri "https://carcheck-8nn58r.freebuff.site/carcheck-source.zip" -OutFile $zip -UseBasicParsing
+          Expand-Archive -Path $zip -DestinationPath $src -Force
+          Set-Location $src
+          bun install --frozen-lockfile
+          bun run dist:win
+          $file = "release/CarCheck-Setup-1.0.0.exe"
+          if (-not (Test-Path $file)) { throw "Installer not found: $file" }
+          $item = Get-Item $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          Write-Output "Installer: $($item.Name)"
+          Write-Output "Size: $($item.Length) bytes"
+          Write-Output "SHA256: $hash"
+          if ($env:GITHUB_STEP_SUMMARY) {
+            "### CarCheck 1.0.0 installer`n`n- File: ``$($item.Name)```n- Size: $($item.Length) bytes`n- SHA-256: ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+          gh release upload v1.0.0 $file --clobber
+          $release = gh release view v1.0.0 --json isDraft,tagName,assets | ConvertFrom-Json
+          if ($release.isDraft) { gh release edit v1.0.0 --draft=false --latest }
+          gh release view v1.0.0 --json tagName,isDraft,isLatest,assets
