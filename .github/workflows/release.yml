@@ -1,8 +1,6 @@
 name: Build Windows installer
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -51,6 +49,6 @@ jobs:
           if (-not (Test-Path $file)) { throw "Installer not found: $file" }
           gh release upload v1.0.0 $file --clobber -R rearedtexas23-beep/carcheck-releases
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gh release edit v1.0.0 --draft=false --latest -R rearedtexas23-beep/carcheck-releases
+          gh release edit v1.0.0 --draft=false --latest=false -R rearedtexas23-beep/carcheck-releases
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release view v1.0.0 -R rearedtexas23-beep/carcheck-releases --json tagName,isDraft,isPrerelease,assets,url

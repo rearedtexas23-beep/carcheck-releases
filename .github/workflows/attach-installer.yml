@@ -1,0 +1,38 @@
+name: Attach CarCheck 1.1.0 installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: windows-latest
+    steps:
+      - name: Download the verified installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://store-eu-par-24.gofile.io/download/web/87590ad3-05df-418a-80fe-f032f338cf3e/CarCheck-Setup-1.1.0.exe"
+          $out = Join-Path $env:GITHUB_WORKSPACE "CarCheck-Setup-1.1.0.exe"
+          curl.exe -sSL --retry 3 -A "Mozilla/5.0" -e "https://gofile.io/d/0KOpZvAC" -b "accountToken=tTBYqweTQTL5GWnkAFMkeN3GEMqrOhrN" -o $out $url
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          $item = Get-Item $out
+          $hash = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Output "Size: $($item.Length) bytes"
+          Write-Output "SHA256: $hash"
+          if ($item.Length -ne 123532447) { throw "Wrong size: $($item.Length)" }
+          if ($hash -ne "31a545330debe083dd403bba30c60ebf5a6dbd59bcb81b8e1c53592e8c070c0b") { throw "Wrong SHA256: $hash" }
+
+      - name: Attach it to release v1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release upload v1.1.0 "CarCheck-Setup-1.1.0.exe" --clobber -R rearedtexas23-beep/carcheck-releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit v1.1.0 --draft=false --latest -R rearedtexas23-beep/carcheck-releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view v1.1.0 -R rearedtexas23-beep/carcheck-releases --json tagName,isDraft,isLatest,assets,url
