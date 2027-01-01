@@ -1,0 +1,45 @@
+name: Attach CarCheck 1.2.4 installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: windows-latest
+    steps:
+      - name: Download the verified installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://litter.catbox.moe/ho8qyf.zip"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "CarCheck-Setup-1.2.4.zip"
+          curl.exe -sSL --retry 5 --retry-delay 3 -A "Mozilla/5.0" -o $zip $url
+          if ($LASTEXITCODE -ne 0) { throw "zip download failed" }
+          $zipItem = Get-Item $zip
+          $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Write-Output "Zip size: $($zipItem.Length) bytes"
+          Write-Output "Zip SHA256: $zipHash"
+          if ($zipItem.Length -ne 123542171) { throw "Wrong zip size: $($zipItem.Length)" }
+          if ($zipHash -ne "d93c1e11208a902916da978e95594c51b63d3447494a9c37dda3a01486c8219f") { throw "Wrong zip SHA256: $zipHash" }
+          Expand-Archive -Path $zip -DestinationPath $env:GITHUB_WORKSPACE -Force
+          $item = Get-Item (Join-Path $env:GITHUB_WORKSPACE "CarCheck-Setup-1.2.4.exe")
+          $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Output "Size: $($item.Length) bytes"
+          Write-Output "SHA256: $hash"
+          if ($item.Length -ne 123540316) { throw "Wrong size: $($item.Length)" }
+          if ($hash -ne "3b082d6776cdb25978c481008b35f7d01c443cd48128d6ea792f59d362d6dae4") { throw "Wrong SHA256: $hash" }
+
+      - name: Attach it to release v1.2.4
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release upload v1.2.4 "CarCheck-Setup-1.2.4.exe" --clobber -R rearedtexas23-beep/carcheck-releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit v1.2.4 --draft=false --latest -R rearedtexas23-beep/carcheck-releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view v1.2.4 -R rearedtexas23-beep/carcheck-releases --json tagName,isDraft,assets,url
